@@ -9,6 +9,8 @@ This repo lives or dies on accuracy. Platforms change image specs without notice
 - the new value
 - a link to a **first-party source** — the platform's official help docs, dev docs, or brand guidelines, not a third-party blog post
 
+The size form asks for all of that plus the line from the page that states the number. A bot then fetches your link, checks the quoted line is really on it, and comments with what it found. Edit the issue and it re-checks.
+
 If you're comfortable with markdown, send a [Pull Request] directly. Same sourcing rule applies.
 
 **One thing to know before you PR:** `README.md` is generated. Edit [`data/sizes.json`](data/sizes.json) instead, then run `npm run build` and commit both. `npm run validate` catches the usual mistakes and CI runs it on every PR. Full details in [AGENTS.md](AGENTS.md).

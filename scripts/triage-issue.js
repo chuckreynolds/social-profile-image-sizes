@@ -60,6 +60,19 @@ function field(body, label) {
   return value === '' ? null : value;
 }
 
+/**
+ * A section of an issue opened from the size-correction form, which GitHub
+ * renders as `### <label>` followed by the answer (or `_No response_`).
+ */
+function formSection(body, label) {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^###\\s+${escaped}\\s*\\n([\\s\\S]*?)(?=^###\\s|(?![\\s\\S]))`, 'im');
+  const match = body.match(re);
+  if (!match) return null;
+  const value = match[1].trim();
+  return value === '' || value === '_No response_' ? null : value;
+}
+
 function codeBlocks(body) {
   const blocks = [];
   const re = /```(\w*)\n([\s\S]*?)```/g;
@@ -72,7 +85,49 @@ function codeBlocks(body) {
 
 const PLACEHOLDER = /paste the sentence|what it should say|e\.g\.|<!--/i;
 
-function parseIssue(body) {
+/**
+ * The numbers an issue proposes: width/height from the JSON entry when there
+ * is one, otherwise every "W x H" pair in the free-text proposed value
+ * (which is all a form submission has).
+ */
+function proposedDimensions(issue) {
+  if (issue.proposed) {
+    return [issue.proposed.width, issue.proposed.height].filter(Boolean).map(String);
+  }
+  const numbers = [];
+  for (const [, w, h] of (issue.proposedValue || '').matchAll(/(\d+)\s*[x×]\s*(\d+)/gi)) {
+    for (const n of [w, h]) if (!numbers.includes(n)) numbers.push(n);
+  }
+  return numbers;
+}
+
+/**
+ * The platform and current asset entry an issue refers to. The JSON id wins;
+ * without one, the free-text asset name is matched against ids and labels.
+ */
+function findExisting(data, issue) {
+  if (!issue.platform) return { platform: null, asset: null };
+  const wanted = issue.platform.toLowerCase();
+  const platform = data.platforms.find(
+    (p) => p.id === wanted || p.name.toLowerCase() === wanted
+  );
+  if (!platform) return { platform: null, asset: null };
+
+  let asset = null;
+  if (issue.proposed && issue.proposed.id) {
+    asset = platform.assets.find((a) => a.id === issue.proposed.id) || null;
+  } else if (issue.asset) {
+    const name = issue.asset.toLowerCase();
+    asset = platform.assets.find(
+      (a) => a.id === name || a.label.toLowerCase() === name
+    ) || null;
+  }
+  return { platform, asset };
+}
+
+function parseIssue(rawBody) {
+  // Bodies written in the browser arrive with CRLF line endings.
+  const body = rawBody.replace(/\r\n?/g, '\n');
   const blocks = codeBlocks(body);
   const jsonBlock = blocks.find((b) => b.lang === 'json');
   const quoteBlock = blocks.find((b) => b.lang !== 'json' && !PLACEHOLDER.test(b.content));
@@ -87,14 +142,31 @@ function parseIssue(body) {
     }
   }
 
+  // The size-correction form asks for a source URL and a quote but no fetch
+  // date, and has no JSON block. Everything else is the agent template.
+  const form = formSection(body, 'First-party source URL') !== null ||
+    formSection(body, 'Quote the relevant line') !== null;
+
+  let quote = quoteBlock ? quoteBlock.content : null;
+  if (form) {
+    const section = formSection(body, 'Quote the relevant line');
+    if (section) quote = section.replace(/^```\w*\n?|\n?```$/g, '').trim() || null;
+  }
+
+  const url = form
+    ? formSection(body, 'First-party source URL')
+    : field(body, 'URL fetched');
+
   return {
-    platform: field(body, 'Platform'),
-    asset: field(body, 'Asset'),
+    form,
+    platform: field(body, 'Platform') || formSection(body, 'Platform'),
+    asset: field(body, 'Asset') || formSection(body, 'Asset'),
     changeType: field(body, 'Change type'),
-    url: (field(body, 'URL fetched') || '').replace(/^<|>$/g, '') || null,
-    fetchedOn: field(body, 'Date fetched'),
+    url: (url || '').replace(/^<|>$/g, '') || null,
+    fetchedOn: form ? null : field(body, 'Date fetched'),
     how: field(body, 'How'),
-    quote: quoteBlock ? quoteBlock.content : null,
+    quote,
+    proposedValue: field(body, 'Proposed value') || formSection(body, 'What it should say'),
     proposed,
     jsonError,
   };
@@ -149,13 +221,11 @@ const FAIL = '❌';
 const WARN = '⚠️';
 const SKIP = 'ℹ️';
 
-async function main() {
-  const bodyFile = arg('--body-file');
-  if (!bodyFile) {
-    console.error('usage: triage-issue.js --body-file <path> [--out <path>]');
-    process.exit(2);
-  }
-  const body = fs.readFileSync(bodyFile, 'utf8');
+/**
+ * Builds the triage report for an issue body. `fetch` and `data` are
+ * injectable so the checks can be exercised without the network.
+ */
+async function triage(body, { fetch: fetchSource = fetchPage, data } = {}) {
   const issue = parseIssue(body);
 
   const lines = [];
@@ -163,26 +233,33 @@ async function main() {
   let blocking = 0;
 
   // --- 1. required evidence ----------------------------------------
-  if (!issue.url) missing.push('the URL you fetched');
+  // The form has no date field, so only agent-template issues need one.
+  if (!issue.url) missing.push(issue.form ? 'the first-party source URL' : 'the URL you fetched');
   if (!issue.quote) missing.push('a verbatim quote of the line stating the number');
-  if (!issue.fetchedOn) missing.push('the date you fetched it');
+  if (!issue.form && !issue.fetchedOn) missing.push('the date you fetched it');
 
   if (missing.length > 0) {
     blocking++;
     lines.push(
       `${FAIL} **Missing required evidence:** ${missing.join(', ')}.`,
       '',
-      'See [AGENTS.md](../blob/master/AGENTS.md#proposing-a-change-from-outside-the-repo). ' +
+      (issue.form
+        ? 'See [CONTRIBUTING.md](../blob/master/CONTRIBUTING.md#how-to-contribute). '
+        : 'See [AGENTS.md](../blob/master/AGENTS.md#proposing-a-change-from-outside-the-repo). ') +
         'A size without a source and a quote can\'t be reviewed.'
     );
   } else {
-    lines.push(`${PASS} Required evidence present (URL, quote, date).`);
+    lines.push(
+      `${PASS} Required evidence present (${issue.form ? 'URL, quote' : 'URL, quote, date'}).`
+    );
   }
 
   // --- 2. proposed JSON ---------------------------------------------
   if (issue.jsonError) {
     blocking++;
     lines.push(`${FAIL} **Proposed JSON doesn't parse:** ${issue.jsonError}`);
+  } else if (!issue.proposed && issue.form) {
+    lines.push(`${SKIP} Submitted with the form — a maintainer will write the JSON entry.`);
   } else if (!issue.proposed) {
     lines.push(`${SKIP} No proposed JSON block — a maintainer will translate this by hand.`);
   } else {
@@ -203,7 +280,7 @@ async function main() {
 
   // --- 3. does the source say what the issue claims? ----------------
   if (issue.url) {
-    const page = await fetchPage(issue.url);
+    const page = await fetchSource(issue.url);
 
     if (!page.ok && isBotBlocking(issue.url)) {
       lines.push(
@@ -239,45 +316,38 @@ async function main() {
       }
 
       // Secondary signal: do the numbers appear at all?
-      if (issue.proposed) {
-        const wanted = [issue.proposed.width, issue.proposed.height].filter(Boolean);
-        if (wanted.length > 0) {
-          const found = wanted.filter((n) => new RegExp(`\\b${n}\\b`).test(page.text));
-          if (found.length === wanted.length) {
-            lines.push(`${PASS} Proposed dimensions (${wanted.join(' x ')}) appear on the page.`);
-          } else {
-            lines.push(
-              `${WARN} Only ${found.length}/${wanted.length} of the proposed dimensions ` +
-                `(${wanted.join(' x ')}) appear on the page text.`
-            );
-          }
+      const wanted = proposedDimensions(issue);
+      if (wanted.length > 0) {
+        // Not \b: "1500x500" has no word boundary between the digits and the x.
+        const found = wanted.filter((n) => new RegExp(`(?<!\\d)${n}(?!\\d)`).test(page.text));
+        if (found.length === wanted.length) {
+          lines.push(`${PASS} Proposed dimensions (${wanted.join(' x ')}) appear on the page.`);
+        } else {
+          lines.push(
+            `${WARN} Only ${found.length}/${wanted.length} of the proposed dimensions ` +
+              `(${wanted.join(' x ')}) appear on the page text.`
+          );
         }
       }
     }
   }
 
   // --- 4. context for the maintainer --------------------------------
-  if (issue.platform && issue.proposed) {
-    const data = loadData();
-    const platform = data.platforms.find(
-      (p) => p.id === issue.platform.toLowerCase() ||
-        p.name.toLowerCase() === issue.platform.toLowerCase()
-    );
+  const assetName = issue.proposed ? issue.proposed.id : issue.asset;
+  if (issue.platform && assetName) {
+    const { platform, asset: existing } = findExisting(data || loadData(), issue);
     if (!platform) {
       lines.push(`${SKIP} No platform \`${issue.platform}\` in \`data/sizes.json\` — treating as new.`);
+    } else if (existing) {
+      lines.push(
+        '',
+        `**Current entry** for \`${platform.id}/${existing.id}\`:`,
+        '```json',
+        JSON.stringify(existing, null, 2),
+        '```'
+      );
     } else {
-      const existing = platform.assets.find((a) => a.id === issue.proposed.id);
-      if (existing) {
-        lines.push(
-          '',
-          `**Current entry** for \`${platform.id}/${existing.id}\`:`,
-          '```json',
-          JSON.stringify(existing, null, 2),
-          '```'
-        );
-      } else {
-        lines.push(`${SKIP} No asset \`${issue.proposed.id}\` under \`${platform.id}\` — treating as new.`);
-      }
+      lines.push(`${SKIP} No asset \`${assetName}\` under \`${platform.id}\` — treating as new.`);
     }
   }
 
@@ -300,6 +370,17 @@ async function main() {
       'not whether the number is correct — a human still confirms that.</sub>',
   ].join('\n');
 
+  return { report, blocking };
+}
+
+async function main() {
+  const bodyFile = arg('--body-file');
+  if (!bodyFile) {
+    console.error('usage: triage-issue.js --body-file <path> [--out <path>]');
+    process.exit(2);
+  }
+  const { report, blocking } = await triage(fs.readFileSync(bodyFile, 'utf8'));
+
   const out = arg('--out');
   if (out) fs.writeFileSync(out, report);
   console.log(report);
@@ -313,4 +394,6 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { parseIssue, formSection, proposedDimensions, findExisting, triage };
