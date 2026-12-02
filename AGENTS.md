@@ -25,6 +25,8 @@ from memory. Set `published: false` and say so.
 | `scripts/build-readme.js` | Renders README from the data. |
 | `scripts/validate.js` | Integrity checks beyond what the schema catches. |
 | `scripts/check-sources.js` | Walks every source URL; reports dead/moved/stale. |
+| `scripts/triage-issue.js` | Checks a size issue's evidence (form or agent template) and reports back. |
+| `test/` | Unit tests for the scripts. `npm test` runs them after `validate`. |
 
 ## Changing a size
 

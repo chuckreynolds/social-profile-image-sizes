@@ -14,7 +14,8 @@
     "build": "node scripts/build-readme.js",
     "validate": "node scripts/validate.js && node scripts/build-readme.js --check",
     "check-sources": "node scripts/check-sources.js",
-    "test": "npm run validate"
+    "test": "npm run validate && npm run test:scripts",
+    "test:scripts": "node --test test/*.test.js"
   },
   "keywords": [
     "social-media",
