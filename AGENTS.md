@@ -104,7 +104,8 @@ CI triages the issue automatically and comments with what it found. It:
 
 - validates your proposed JSON against the same rules as `npm run validate`
 - fetches the URL you cited
-- **checks your quoted line actually appears on that page**
+- **checks your quoted line actually appears on that page** (every quote block,
+  if you paste more than one)
 - checks the proposed dimensions appear on the page at all
 
 It re-runs on every edit, so you can fix an issue and watch the report update
