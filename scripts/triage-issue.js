@@ -97,6 +97,11 @@ function parseIssue(body) {
     quote: quoteBlock ? quoteBlock.content : null,
     proposed,
     jsonError,
+    // Every quote block, not just the first: agents often paste one per
+    // sentence, and each of them should be checked against the page.
+    quotes: blocks
+      .filter((b) => b.lang !== 'json' && !PLACEHOLDER.test(b.content))
+      .map((b) => b.content),
   };
 }
 
@@ -223,14 +228,25 @@ async function main() {
       }
 
       const haystack = normalize(page.text);
-      const needle = normalize(issue.quote || '');
+      const quotes = issue.quotes.filter((q) => normalize(q));
+      // 1-based positions of the quote blocks the page doesn't contain.
+      const notFound = quotes
+        .map((q, i) => (haystack.includes(normalize(q)) ? null : i + 1))
+        .filter(Boolean);
 
-      if (needle && haystack.includes(needle)) {
-        lines.push(`${PASS} **Quote found on the cited page.** This is the strong signal.`);
-      } else if (needle) {
+      if (quotes.length > 0 && notFound.length === 0) {
+        lines.push(
+          quotes.length === 1
+            ? `${PASS} **Quote found on the cited page.** This is the strong signal.`
+            : `${PASS} **All ${quotes.length} quotes found on the cited page.** This is the strong signal.`
+        );
+      } else if (notFound.length > 0) {
         blocking++;
         lines.push(
-          `${FAIL} **Quote not found on the cited page.**`,
+          quotes.length === 1
+            ? `${FAIL} **Quote not found on the cited page.**`
+            : `${FAIL} **${notFound.length} of ${quotes.length} quotes not found on the cited page** ` +
+              `(quote block${notFound.length === 1 ? '' : 's'} ${notFound.join(', ')}).`,
           '',
           '   The page was fetched successfully but does not contain that sentence. ' +
             'Either the quote is paraphrased, the content is rendered client-side, or ' +
