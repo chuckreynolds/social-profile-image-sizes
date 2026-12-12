@@ -314,7 +314,7 @@
         },
         {
           "id": "stories-reels",
-          "label": "Stories & Reels",
+          "label": "Reels",
           "render": "9:16, min 720 px resolution, min 30 FPS",
           "aspect": "9:16",
           "qualifier": "1080 x 1920 standard",
@@ -1553,7 +1553,7 @@
       "assets": [
         {
           "id": "banner",
-          "label": "Agency / Business Profile Banner",
+          "label": "Agency Profile Banner",
           "render": "580 x 180",
           "width": 580,
           "height": 180,
@@ -1563,7 +1563,7 @@
         },
         {
           "id": "logo",
-          "label": "Agency / Business Profile Logo",
+          "label": "Agency Profile Logo",
           "render": "120 x 120",
           "width": 120,
           "height": 120,

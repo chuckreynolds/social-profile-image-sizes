@@ -88,7 +88,7 @@ Sources: [facebook.com/help - Page profile picture and cover photo dimensions](h
 * Feed Posts - upload at 1080 px wide (Instagram keeps 320–1080 px wide as-is, downsizes anything larger)
   * _Supported aspect range is 1.91:1 to 3:4 — i.e. 1080 x 566 (landscape) through 1080 x 1440 (max portrait)_
   * _1080 x 1350 (4:5) and 1080 x 1080 (1:1) are the common picks; anything outside the range gets cropped_
-* Stories & Reels - 9:16, min 720 px resolution, min 30 FPS (1080 x 1920 standard)
+* Reels - 9:16, min 720 px resolution, min 30 FPS (1080 x 1920 standard)
   * _Instagram accepts reels from 1.91:1 to 9:16; 9:16 fills the screen_
 * Reel Cover Photo - 420 x 654 (1:1.55 — can't be changed after upload)
 * Reel Safe Zone - 1080 x 1420 **[unpublished]** (top/bottom ~250 px overlaid by UI)
@@ -231,8 +231,8 @@ Sources: [help.soundcloud.com — update your profile image and header](https://
 ## Nextdoor
 _Public agency profile_
 
-* Agency / Business Profile Banner - 580 x 180
-* Agency / Business Profile Logo - 120 x 120
+* Agency Profile Banner - 580 x 180
+* Agency Profile Logo - 120 x 120
 
 _Note: Nextdoor's help article gives only the two values below. The larger figures widely circulated for Nextdoor (500 x 500 profile, 1156 x 650 banner) don't appear in any current first-party doc — use the published sizes._
 
