@@ -13,5 +13,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      # Checks data integrity and that README.md was rebuilt from the data.
-      - run: npm run validate
+      # Data integrity, schema, README rebuilt from the data, and the
+      # script tests (no network).
+      - run: npm test

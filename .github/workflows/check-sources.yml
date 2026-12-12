@@ -2,8 +2,9 @@ name: Check sources
 
 # Platforms move and retire their docs without notice. This walks every
 # source URL monthly and opens (or updates) a single issue when something
-# needs a human. It never edits data — a dead link means the size needs
-# re-verifying by a person, not auto-patching.
+# needs a human, and closes that issue once a run comes back clean. It never
+# edits data: a dead link means the size needs re-verifying by a person,
+# not auto-patching.
 
 on:
   schedule:
@@ -31,10 +32,11 @@ jobs:
       - name: Check source URLs
         id: check
         continue-on-error: true
+        env:
+          # Via env, never inlined into the shell.
+          MAX_AGE: ${{ github.event.inputs.max_age_days || '90' }}
         run: |
-          node scripts/check-sources.js \
-            --max-age "${{ github.event.inputs.max_age_days || '90' }}" \
-            > report.txt 2>&1
+          node scripts/check-sources.js --max-age "$MAX_AGE" > report.txt 2>&1
           echo "exit_code=$?" >> "$GITHUB_OUTPUT"
           cat report.txt
 
@@ -45,10 +47,33 @@ jobs:
             const fs = require('fs');
             const report = fs.readFileSync('report.txt', 'utf8');
 
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'source-check',
+            });
+
             // Only bother a human when something actionable turned up.
-            const actionable = /^(DEAD|MOVED)/m.test(report) || /^STALE/m.test(report);
+            const actionable = /^(DEAD|MOVED|MISMATCH|UNREACHABLE|STALE)/m.test(report);
             if (!actionable) {
-              core.info('No dead, moved, or stale sources. Nothing to report.');
+              // Nothing left to act on, so a tracking issue still open is resolved.
+              for (const issue of existing.data) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  body: `This month's check found nothing actionable, so closing.\n\n_Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}_`,
+                });
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  state: 'closed',
+                });
+                core.info(`Closed #${issue.number}`);
+              }
+              core.info('Nothing actionable. Nothing to report.');
               return;
             }
 
@@ -58,8 +83,10 @@ jobs:
               '',
               '- **DEAD** — the doc is gone. Find the replacement, update `data/sizes.json`, rerun `npm run build`.',
               '- **MOVED** — the URL redirects elsewhere. Confirm the numbers still match, then update the URL.',
+              '- **MISMATCH** - the page loads but no longer shows numbers an entry cites from it. The spec may have changed: read the page.',
+              '- **UNREACHABLE** - DNS, TLS or timeout from a host that normally answers. Try it in a browser.',
               '- **STALE** — not re-verified recently. Open the source and confirm.',
-              '- **BLOCKED / UNREACHABLE** — inconclusive. These hosts refuse bots; check them in a browser.',
+              '- **BLOCKED** - inconclusive. These hosts refuse bots; check them in a browser.',
               '',
               '```',
               report.trim(),
@@ -67,13 +94,6 @@ jobs:
               '',
               `_Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}_`,
             ].join('\n');
-
-            const existing = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'source-check',
-            });
 
             if (existing.data.length > 0) {
               await github.rest.issues.createComment({

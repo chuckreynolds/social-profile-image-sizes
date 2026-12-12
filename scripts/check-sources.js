@@ -5,65 +5,40 @@
  * Checks every source URL in data/sizes.json and reports:
  *
  *   DEAD        404/410, or an error status from a host that answers bots
- *   MOVED       redirected to a different path — the doc probably moved
- *   BLOCKED     a host known to need a browser refused us (needs a human)
+ *   MOVED       redirected to a different path: the doc probably moved
+ *   MISMATCH    the page loads, but numbers a published entry cites from it
+ *               are no longer on it: the spec may have changed
  *   UNREACHABLE transport-level failure: TLS chain, DNS, timeout
+ *   BLOCKED     a host known to need a browser refused us (needs a human)
  *   STALE       entry hasn't been re-verified in --max-age days
- *   OK          reachable, same URL
+ *   OK          reachable, same URL, and (where we can read it) the numbers
+ *               are still on the page
  *
  *   node scripts/check-sources.js [--max-age 90] [--json]
  *
  * Why BLOCKED exists: during the July 2026 audit, curl returned 403 for
- * X, Reddit, SoundCloud, Instagram, Medium and Facebook — every one of
+ * X, Reddit, SoundCloud, Instagram, Medium and Facebook. Every one of
  * those pages was alive and correct when opened in a real browser. A
- * checker that calls those "broken" trains you to ignore it.
+ * checker that calls those "broken" trains you to ignore it. MISMATCH is
+ * skipped only for hosts that return 200 with the article rendered
+ * client-side, where the numbers are never in the HTML.
  */
 
-const { loadData } = require('./lib');
-
-const UA =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
-  '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
-
-/**
- * Hosts a plain HTTP client can't check. Two flavours, same conclusion:
- * most refuse bots outright (403/400), and help.nextdoor.com serves an
- * incomplete cert chain that Node rejects and browsers accept. Either way
- * the result is inconclusive, not fatal — a human opens the page.
- */
-const NEEDS_A_BROWSER = [
-  'help.x.com',
-  'developer.x.com',
-  'docs.x.com',
-  'support.reddithelp.com',
-  'help.soundcloud.com',
-  'help.instagram.com',
-  'help.medium.com',
-  'www.facebook.com',
-  'developers.facebook.com',
-  'www.linkedin.com',
-  'help.twitch.tv',
-  'ads.tiktok.com',
-  'support.tiktok.com',
-  'www.tiktok.com',
-  'business.pinterest.com',
-  'help.pinterest.com',
-  'help.nextdoor.com', // incomplete cert chain, not a bot block
-];
+const {
+  loadData,
+  BROWSER_UA,
+  needsABrowser,
+  rendersClientSide,
+  pageText,
+  specNumbers,
+  hasNumber,
+} = require('./lib');
 
 const TIMEOUT_MS = 25000;
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(name);
   return i === -1 ? fallback : process.argv[i + 1];
-}
-
-function needsABrowser(url) {
-  try {
-    return NEEDS_A_BROWSER.includes(new URL(url).host);
-  } catch {
-    return false;
-  }
 }
 
 /** Ignore trailing slashes, query strings and locale params when comparing. */
@@ -87,10 +62,8 @@ async function checkUrl(url) {
     const res = await fetch(url, {
       redirect: 'follow',
       signal: controller.signal,
-      headers: { 'user-agent': UA, accept: 'text/html,*/*' },
+      headers: { 'user-agent': BROWSER_UA, accept: 'text/html,*/*' },
     });
-
-    const moved = !samePage(url, res.url);
 
     if (res.status === 404 || res.status === 410) {
       return { status: 'DEAD', code: res.status, final: res.url };
@@ -100,10 +73,10 @@ async function checkUrl(url) {
         ? { status: 'BLOCKED', code: res.status, final: res.url }
         : { status: 'DEAD', code: res.status, final: res.url };
     }
-    if (moved) {
+    if (!samePage(url, res.url)) {
       return { status: 'MOVED', code: res.status, final: res.url };
     }
-    return { status: 'OK', code: res.status, final: res.url };
+    return { status: 'OK', code: res.status, final: res.url, text: pageText(await res.text()) };
   } catch (err) {
     // A transport failure never proves the page is gone, and for the hosts
     // we already know need a browser it proves nothing at all.
@@ -116,9 +89,42 @@ async function checkUrl(url) {
   }
 }
 
-function daysSince(date) {
+/**
+ * For each published asset citing this page, the spec numbers that no longer
+ * appear on it. Only meaningful for pages a plain client can actually read.
+ */
+function missingNumbers(text, assets) {
+  const missing = [];
+  for (const { id, asset } of assets) {
+    const gone = specNumbers(asset).filter((n) => !hasNumber(text, n));
+    if (gone.length > 0) missing.push({ id, numbers: gone });
+  }
+  return missing;
+}
+
+function daysSince(date, now = Date.now()) {
   const then = new Date(`${date}T00:00:00Z`).getTime();
-  return Math.floor((Date.now() - then) / 86400000);
+  return Math.floor((now - then) / 86400000);
+}
+
+/** Every URL the data cites, with who cites it and which published assets rely on it. */
+function collectCitations(data) {
+  const citations = new Map();
+  const entry = (url) => {
+    if (!citations.has(url)) citations.set(url, { cited: new Set(), assets: [] });
+    return citations.get(url);
+  };
+  for (const platform of data.platforms) {
+    for (const source of platform.sources || []) entry(source.url).cited.add(platform.id);
+    for (const asset of platform.assets) {
+      if (!asset.source_url) continue;
+      const id = `${platform.id}/${asset.id}`;
+      const e = entry(asset.source_url);
+      e.cited.add(id);
+      if (asset.published) e.assets.push({ id, asset });
+    }
+  }
+  return citations;
 }
 
 async function main() {
@@ -126,23 +132,16 @@ async function main() {
   const asJson = process.argv.includes('--json');
   const data = loadData();
 
-  // One check per unique URL, remembering who cites it.
-  const citations = new Map();
-  for (const platform of data.platforms) {
-    for (const source of platform.sources || []) {
-      if (!citations.has(source.url)) citations.set(source.url, new Set());
-      citations.get(source.url).add(platform.id);
-    }
-    for (const asset of platform.assets) {
-      if (!asset.source_url) continue;
-      if (!citations.has(asset.source_url)) citations.set(asset.source_url, new Set());
-      citations.get(asset.source_url).add(`${platform.id}/${asset.id}`);
-    }
-  }
-
   const results = [];
-  for (const [url, cited] of citations) {
-    const result = await checkUrl(url);
+  for (const [url, { cited, assets }] of collectCitations(data)) {
+    const { text, ...result } = await checkUrl(url);
+    if (result.status === 'OK' && !rendersClientSide(url)) {
+      const missing = missingNumbers(text, assets);
+      if (missing.length > 0) {
+        result.status = 'MISMATCH';
+        result.missing = missing;
+      }
+    }
     results.push({ url, cited: [...cited], ...result });
   }
 
@@ -157,16 +156,22 @@ async function main() {
     }
   }
 
+  const count = (status) => results.filter((r) => r.status === status).length;
+  const dead = count('DEAD');
+
   if (asJson) {
     console.log(JSON.stringify({ results, stale, maxAge }, null, 2));
   } else {
-    const order = { DEAD: 0, MOVED: 1, UNREACHABLE: 2, BLOCKED: 3, OK: 4 };
+    const order = { DEAD: 0, MOVED: 1, MISMATCH: 2, UNREACHABLE: 3, BLOCKED: 4, OK: 5 };
     results.sort((a, b) => order[a.status] - order[b.status]);
     for (const r of results) {
-      const detail = r.status === 'MOVED' ? `\n              → ${r.final}` : '';
-      console.log(`${r.status.padEnd(11)} ${r.code || '—'}  ${r.url}${detail}`);
+      const detail = r.status === 'MOVED' ? `\n              -> ${r.final}` : '';
+      console.log(`${r.status.padEnd(11)} ${r.code || '-'}  ${r.url}${detail}`);
       if (r.status === 'DEAD' || r.status === 'MOVED') {
         console.log(`              cited by: ${r.cited.join(', ')}`);
+      }
+      for (const m of r.missing || []) {
+        console.log(`              ${m.id}: ${m.numbers.join(', ')} not on the page`);
       }
       if (r.error) {
         console.log(`              ${r.error}`);
@@ -175,23 +180,21 @@ async function main() {
     if (stale.length > 0) {
       console.log(`\nSTALE (>${maxAge} days since verification):`);
       for (const s of stale) {
-        console.log(`  ${s.id} — ${s.verified} (${s.age} days)`);
+        console.log(`  ${s.id} - ${s.verified} (${s.age} days)`);
       }
     }
+    console.log(
+      `\n${results.length} sources: ${dead} dead, ${count('MOVED')} moved, ` +
+        `${count('MISMATCH')} mismatched, ${count('UNREACHABLE')} unreachable, ` +
+        `${count('BLOCKED')} blocked (inconclusive), ${stale.length} stale entries.`
+    );
   }
 
-  const count = (status) => results.filter((r) => r.status === status).length;
-  const dead = results.filter((r) => r.status === 'DEAD');
-
-  console.log(
-    `\n${results.length} sources — ${dead.length} dead, ${count('MOVED')} moved, ` +
-      `${count('UNREACHABLE')} unreachable, ${count('BLOCKED')} blocked ` +
-      `(inconclusive), ${stale.length} stale entries.`
-  );
-
-  // Only genuinely-gone docs fail the build. Moved and stale open issues
-  // via the workflow but shouldn't break anything on their own.
-  if (dead.length > 0) process.exit(1);
+  // Only genuinely-gone docs fail the run. Everything else opens or updates
+  // the tracking issue via the workflow but shouldn't break anything.
+  if (dead > 0) process.exit(1);
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { samePage, missingNumbers, daysSince, collectCitations };

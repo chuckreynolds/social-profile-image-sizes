@@ -24,7 +24,10 @@ from memory. Set `published: false` and say so.
 | `README.md` | Generated. Do not hand-edit the block between the markers. |
 | `scripts/build-readme.js` | Renders README from the data. |
 | `scripts/validate.js` | Integrity checks beyond what the schema catches. |
-| `scripts/check-sources.js` | Walks every source URL; reports dead/moved/stale. |
+| `scripts/check-sources.js` | Walks every source URL; reports dead, moved, stale, and pages whose numbers changed. |
+| `scripts/triage-issue.js` | Checks the evidence in a size issue (form or agent template) and reports back. |
+| `scripts/schema.js` | Enforces `data/schema.json` in `npm run validate`, no dependencies. |
+| `test/` | Script tests. `npm test` runs `validate`, then these. |
 
 ## Changing a size
 
@@ -33,7 +36,7 @@ from memory. Set `published: false` and say so.
    `verified` to today.
 3. Update `meta.last_verified` if yours is now the newest date.
 4. `npm run build` to regenerate the README.
-5. `npm run validate` before committing. CI runs the same thing.
+5. `npm test` before committing. CI runs the same thing.
 
 ## Adding an asset
 
@@ -100,16 +103,21 @@ platforms is unreviewable.
 
 ### What happens when you file
 
-CI triages the issue automatically and comments with what it found. It:
+CI triages the issue automatically and comments with what it found. This
+works for both the issue form and the agent template, and labels the issue
+itself, so filing with `gh issue create --body` is fine. It:
 
-- validates your proposed JSON against the same rules as `npm run validate`
+- validates your proposed JSON (one asset, or a whole platform) against the
+  same rules as `npm run validate`, schema included
 - fetches the URL you cited
-- **checks your quoted line actually appears on that page**
-- checks the proposed dimensions appear on the page at all
+- **checks every quoted line actually appears on that page**
+- checks the proposed numbers appear on the page at all
 
 It re-runs on every edit, so you can fix an issue and watch the report update
-rather than waiting on a maintainer. If the host bot-blocks, the check says so
-and defers to a human — it won't hold that against you.
+rather than waiting on a maintainer. If the host bot-blocks or renders its
+articles client-side, the check says so and defers to a human; it won't hold
+that against you. An absence report (`lost-its-source`, or `published: false`)
+doesn't need its quote on the page and is flagged for a human, not blocked.
 
 The quote check is the one to care about. A fabricated quote fails it
 immediately, which is the point.
@@ -133,7 +141,7 @@ it with.
 
 ### If you're opening a PR
 
-Run `npm run validate` first. It checks data integrity and that `README.md` was
+Run `npm test` first. It checks data integrity and that `README.md` was
 rebuilt from the data — the same thing CI runs, so it fails locally or it fails
 in the PR. Bump `verified` on anything you touched, and update
 `meta.last_verified` if yours is now the newest date.

@@ -4,22 +4,30 @@ name: Triage size issue
 # Re-runs on every edit, so a contributor can fix the issue and watch the
 # report update rather than waiting on a maintainer.
 #
-# It never decides whether a number is *correct* — only whether the claim is
+# Runs on every issue and lets the script decide whether it is a size
+# proposal (the issue form or the agent template). It used to require a
+# `size` label, which never existed in the repo, and agents filing with
+# `gh issue create --body` never get template labels anyway, so it never ran.
+#
+# It never decides whether a number is *correct*, only whether the claim is
 # supported well enough to be worth a human's time.
 
 on:
   issues:
-    types: [opened, edited, labeled]
+    types: [opened, edited, reopened]
 
 permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: triage-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
 jobs:
   triage:
-    # Only size-related issues, and never our own monthly source-check issue.
+    # Never our own monthly source-check issue.
     if: >-
-      contains(join(github.event.issue.labels.*.name, ','), 'size') &&
       !contains(join(github.event.issue.labels.*.name, ','), 'source-check')
     runs-on: ubuntu-latest
     steps:
@@ -30,7 +38,7 @@ jobs:
 
       - name: Write issue body to a file
         env:
-          # Via env, never inlined into the shell — issue bodies are untrusted.
+          # Via env, never inlined into the shell: issue bodies are untrusted.
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: printf '%s' "$ISSUE_BODY" > issue-body.md
 
@@ -39,7 +47,11 @@ jobs:
         run: node scripts/triage-issue.js --body-file issue-body.md --out report.md
 
       - name: Post or update the triage comment
+        if: steps.triage.outputs.status != 'skip'
         uses: actions/github-script@v9
+        env:
+          TRIAGE_STATUS: ${{ steps.triage.outputs.status }}
+          TRIAGE_KIND: ${{ steps.triage.outputs.kind }}
         with:
           script: |
             const fs = require('fs');
@@ -62,16 +74,34 @@ jobs:
               await github.rest.issues.createComment({ owner, repo, issue_number, body });
             }
 
-            // Label reflects the current state, so the issue list is triaged at a glance.
-            const needsInfo = '${{ steps.triage.outputs.status }}' === 'needs-info';
-            const labels = context.payload.issue.labels.map((l) => l.name);
-
-            if (needsInfo && !labels.includes('needs-info')) {
-              await github.rest.issues.addLabels({
-                owner, repo, issue_number, labels: ['needs-info'],
-              });
+            // Labels are applied here rather than trusted from the templates,
+            // and created on first use so the repo needs no manual setup.
+            const LABELS = {
+              size: { color: '1d76db', description: 'Proposes a size change' },
+              'agent-submitted': { color: 'c5def5', description: 'Filed by an automated agent' },
+              'needs-info': { color: 'fbca04', description: 'Triage found something blocking' },
+            };
+            async function ensureLabel(name) {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name });
+              } catch (err) {
+                if (err.status !== 404) throw err;
+                await github.rest.issues.createLabel({ owner, repo, name, ...LABELS[name] });
+              }
             }
-            if (!needsInfo && labels.includes('needs-info')) {
+
+            const current = context.payload.issue.labels.map((l) => l.name);
+            const wanted = ['size'];
+            if (process.env.TRIAGE_KIND === 'agent') wanted.push('agent-submitted');
+            const needsInfo = process.env.TRIAGE_STATUS === 'needs-info';
+            if (needsInfo) wanted.push('needs-info');
+
+            const toAdd = wanted.filter((l) => !current.includes(l));
+            for (const name of toAdd) await ensureLabel(name);
+            if (toAdd.length > 0) {
+              await github.rest.issues.addLabels({ owner, repo, issue_number, labels: toAdd });
+            }
+            if (!needsInfo && current.includes('needs-info')) {
               await github.rest.issues.removeLabel({
                 owner, repo, issue_number, name: 'needs-info',
               }).catch(() => {});

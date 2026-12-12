@@ -2,7 +2,8 @@
 'use strict';
 
 /**
- * Validates data/sizes.json beyond what JSON Schema can express:
+ * Validates data/sizes.json against data/schema.json, then beyond what
+ * JSON Schema can express:
  *
  *   - unique ids
  *   - published:true entries carry a source_url
@@ -19,6 +20,7 @@
  */
 
 const { loadData, allAssets, checkAsset, isValidDate } = require('./lib');
+const { checkSchema } = require('./schema');
 
 const errors = [];
 const warnings = [];
@@ -26,6 +28,8 @@ const warnings = [];
 function main() {
   const data = loadData();
   const today = new Date().toISOString().slice(0, 10);
+
+  for (const message of checkSchema(data)) errors.push(`schema: ${message}`);
 
   const platformIds = new Set();
   let newestVerified = '0000-00-00';
