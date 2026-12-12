@@ -40,7 +40,8 @@ you did not verify it — propose published: false instead.
 
 <!--
 The entry as it should appear in data/sizes.json. Omit fields you don't know
-rather than guessing them. See data/schema.json for the shape.
+rather than guessing them; add width/height (or min/max) only when the page
+states them. See data/schema.json for the shape.
 -->
 
 ```json
@@ -48,8 +49,6 @@ rather than guessing them. See data/schema.json for the shape.
   "id": "",
   "label": "",
   "render": "",
-  "width": null,
-  "height": null,
   "published": true,
   "source_url": "",
   "verified": ""

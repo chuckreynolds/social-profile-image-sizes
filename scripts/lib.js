@@ -70,6 +70,105 @@ function declaredNumbers(asset) {
   return numbers;
 }
 
+/**
+ * The width/height/min/max/sizes integers an asset states as its spec. Unlike
+ * declaredNumbers this leaves out `also[]`, which holds secondary sizes a
+ * source need not state. Anything that isn't a positive integer is ignored,
+ * so a value from an untrusted issue can never reach a RegExp.
+ */
+function specNumbers(asset) {
+  const numbers = new Set();
+  const add = (n) => {
+    if (Number.isInteger(n) && n > 0) numbers.add(String(n));
+  };
+  add(asset.width);
+  add(asset.height);
+  for (const bound of [asset.min, asset.max, ...(asset.sizes || [])]) {
+    if (bound && typeof bound === 'object') {
+      add(bound.width);
+      add(bound.height);
+    }
+  }
+  return [...numbers];
+}
+
+/** True if `n` appears as a whole number: "1500x500" contains 1500, "15000" doesn't. */
+function hasNumber(text, n) {
+  return new RegExp(`(?<!\\d)${Number(n)}(?!\\d)`).test(text);
+}
+
+function safeChar(code) {
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
+}
+
+/** Visible text of an HTML page, near enough for "is this sentence on it?". */
+function pageText(html) {
+  return html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => safeChar(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => safeChar(Number(dec)))
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&[a-z]+;/gi, ' ')
+    .replace(/\s+/g, ' ');
+}
+
+const BROWSER_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
+  '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
+/**
+ * Hosts that may refuse a plain HTTP client (403/400), or, for
+ * help.nextdoor.com, serve a cert chain Node rejects. A *failed* fetch from
+ * one of these is inconclusive, never evidence: a human opens the page in a
+ * browser. A successful fetch is read normally.
+ */
+const NEEDS_A_BROWSER = [
+  'help.x.com',
+  'developer.x.com',
+  'docs.x.com',
+  'support.reddithelp.com',
+  'help.soundcloud.com',
+  'help.instagram.com',
+  'help.medium.com',
+  'www.facebook.com',
+  'developers.facebook.com',
+  'www.linkedin.com',
+  'help.twitch.tv',
+  'ads.tiktok.com',
+  'support.tiktok.com',
+  'www.tiktok.com',
+  'business.pinterest.com',
+  'help.pinterest.com',
+  'help.nextdoor.com',
+];
+
+/**
+ * Hosts that answer 200 but build the article in the browser, so the
+ * numbers and sentences are not in the HTML a script receives (seen
+ * 2026-12-08). Here even a successful fetch can't confirm or refute a quote.
+ */
+const RENDERS_CLIENT_SIDE = [
+  'help.twitch.tv',
+  'www.tiktok.com',
+  'help.nextdoor.com',
+  'developers.facebook.com',
+];
+
+function hostIn(list, url) {
+  try {
+    return list.includes(new URL(url).host);
+  } catch {
+    return false;
+  }
+}
+
+const needsABrowser = (url) => hostIn(NEEDS_A_BROWSER, url) || hostIn(RENDERS_CLIENT_SIDE, url);
+const rendersClientSide = (url) => hostIn(RENDERS_CLIENT_SIDE, url);
+
 const ASPECT_TOLERANCE = 0.02; // 2%
 
 const REQUIRED_ASSET_FIELDS = ['id', 'label', 'render', 'published', 'verified'];
@@ -177,6 +276,14 @@ module.exports = {
   parseAspect,
   declaredPairs,
   declaredNumbers,
+  specNumbers,
+  hasNumber,
+  pageText,
+  BROWSER_UA,
+  NEEDS_A_BROWSER,
+  RENDERS_CLIENT_SIDE,
+  needsABrowser,
+  rendersClientSide,
   isValidDate,
   checkAsset,
 };

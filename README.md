@@ -4,7 +4,7 @@ An always up-to-date quick reference for social media image and video dimensions
 
 [Contributing]: https://github.com/chuckreynolds/social-profile-image-sizes/blob/master/CONTRIBUTING.md
 
-_Last verified: 2026-11-02_
+_Last verified: 2026-12-08_
 
 _Values marked **[unpublished]** are not stated in any first-party doc — they're community/observed conventions. Everything else is quoted from the linked source._
 
@@ -81,7 +81,7 @@ Sources: [help.x.com — uploading profile photos and headers and best sizes](ht
 * Event Image - 1200 x 628 **[unpublished]**
 * App Icon - 1024 x 1024 (512 x 512 to 1024 x 1024 accepted, under 5MB; JPEG / GIF / PNG)
 
-Sources: [facebook.com/help - Page profile picture and cover photo dimensions](https://www.facebook.com/help/125379114252045), [developers.facebook.com — sharing best practices](https://developers.facebook.com/documentation/sharing/webmasters/images), [developers.facebook.com - App Review submission guide (app icon)](https://developers.facebook.com/documentation/resp-plat-initiatives/individual-processes/app-review/submission-guide)
+Sources: [facebook.com/help - Page profile picture and cover photo dimensions](https://www.facebook.com/help/125379114252045), [developers.facebook.com — sharing best practices](https://developers.facebook.com/documentation/sharing/webmasters/images), [developers.facebook.com - App Review submission guide (app icon)](https://developers.facebook.com/documentation/resp-plat-initiatives/individual-processes/app-review/submission-guide), [developers.facebook.com - Pages API, create an app (app icon limits)](https://developers.facebook.com/documentation/pages-api/create-an-app)
 
 ## Instagram
 * Profile Photo - 320 x 320 **[unpublished]** (displays as circle)
@@ -157,7 +157,7 @@ Sources: [tiktok.com — adding a profile photo](https://www.tiktok.com/support/
 
 _Note: Bluesky publishes no size doc, so the dimensions above are unpublished and derived from the app. The file limits are first-party: the AT Protocol lexicon caps post images at 2,000,000 bytes and the link-card thumbnail at 1,000,000 bytes, and accepts any image type for both. Profile avatar and banner are capped at 1,000,000 bytes, PNG or JPEG only._
 
-Sources: [bsky.app](https://bsky.app/), [AT Protocol lexicon - app.bsky.embed.external (link card)](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/external.json), [AT Protocol lexicon - app.bsky.embed.images (post images)](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/images.json), [AT Protocol lexicon - app.bsky.actor.profile (avatar and banner)](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/actor/profile.json)
+Sources: [AT Protocol lexicon - app.bsky.embed.external (link card)](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/external.json), [AT Protocol lexicon - app.bsky.embed.images (post images)](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/images.json), [AT Protocol lexicon - app.bsky.actor.profile (avatar and banner)](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/actor/profile.json)
 
 ## Mastodon
 * Avatar - downscales to 400 x 400 (max 2MB; WEBP/PNG/GIF/JPG)
@@ -229,6 +229,8 @@ Sources: [help.twitch.tv — channel page setup](https://help.twitch.tv/s/articl
 Sources: [help.soundcloud.com — update your profile image and header](https://help.soundcloud.com/hc/en-us/articles/115003450007-Update-Your-Profile-Image-and-Header), [help.soundcloud.com - edit and customize your tracks (artwork)](https://help.soundcloud.com/hc/en-us/articles/46022345620123-Edit-and-customize-your-tracks)
 
 ## Nextdoor
+_Public agency profile_
+
 * Agency / Business Profile Banner - 580 x 180
 * Agency / Business Profile Logo - 120 x 120
 
