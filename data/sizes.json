@@ -4,7 +4,7 @@
     "title": "Social Media Image Sizes Reference Guide",
     "repository": "https://github.com/chuckreynolds/social-profile-image-sizes",
     "license": "MIT",
-    "last_verified": "2026-11-02",
+    "last_verified": "2026-12-08",
     "units": "pixels",
     "about_published_flag": "published:false means the platform states no such size in any first-party documentation. The value is an observed convention that generally renders well, but it cannot be cited and may drift."
   },
@@ -43,7 +43,7 @@
           "qualifier": "max 2MB; JPEG / GIF / PNG",
           "published": true,
           "source_url": "https://help.x.com/en/managing-your-account/common-issues-when-uploading-profile-photo",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "header",
@@ -55,7 +55,7 @@
           "qualifier": "~60 px top and bottom can crop depending on monitor/browser",
           "published": true,
           "source_url": "https://help.x.com/en/managing-your-account/common-issues-when-uploading-profile-photo",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "post-image",
@@ -152,6 +152,10 @@
         {
           "title": "developers.facebook.com - App Review submission guide (app icon)",
           "url": "https://developers.facebook.com/documentation/resp-plat-initiatives/individual-processes/app-review/submission-guide"
+        },
+        {
+          "title": "developers.facebook.com - Pages API, create an app (app icon limits)",
+          "url": "https://developers.facebook.com/documentation/pages-api/create-an-app"
         }
       ],
       "assets": [
@@ -164,7 +168,7 @@
           "aspect": "1:1",
           "qualifier": "cropped to a circle; displays at 176 x 176 on computers, 196 x 196 on smartphones",
           "published": true,
-          "verified": "2026-11-02",
+          "verified": "2026-12-08",
           "source_url": "https://www.facebook.com/help/125379114252045",
           "also": [
             {
@@ -201,7 +205,7 @@
           ],
           "published": true,
           "source_url": "https://www.facebook.com/help/125379114252045",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "open-graph",
@@ -218,7 +222,7 @@
           "qualifier": "1.91:1; 600 x 315 min for the large render, 200 x 200 absolute min, 8MB max",
           "published": true,
           "source_url": "https://developers.facebook.com/documentation/sharing/webmasters/images",
-          "verified": "2026-11-02",
+          "verified": "2026-12-08",
           "also": [
             {
               "label": "minimum-for-feature",
@@ -265,7 +269,7 @@
           ],
           "published": true,
           "source_url": "https://developers.facebook.com/documentation/resp-plat-initiatives/individual-processes/app-review/submission-guide",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         }
       ]
     },
@@ -306,21 +310,27 @@
           ],
           "published": true,
           "source_url": "https://help.instagram.com/1631821640426723",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "stories-reels",
           "label": "Stories & Reels",
           "render": "9:16, min 720 px resolution, min 30 FPS",
           "aspect": "9:16",
-          "width": 1080,
-          "height": 1920,
           "qualifier": "1080 x 1920 standard",
           "published": true,
           "source_url": "https://help.instagram.com/1038071743007909",
-          "verified": "2026-11-02",
+          "verified": "2026-12-08",
           "detail": [
             "Instagram accepts reels from 1.91:1 to 9:16; 9:16 fills the screen"
+          ],
+          "also": [
+            {
+              "label": "alternate",
+              "width": 1080,
+              "height": 1920,
+              "description": "common upload size; Instagram states only the 1.91:1 to 9:16 range and a 720 px minimum"
+            }
           ]
         },
         {
@@ -333,7 +343,7 @@
           "qualifier": "1:1.55 — can't be changed after upload",
           "published": true,
           "source_url": "https://help.instagram.com/1038071743007909",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "reel-safe-zone",
@@ -398,7 +408,7 @@
           "notes": [
             "Was \"up to 10 images, 1080 px wide each\" (unpublished). The Threads API doc states carousels \"must have at least 2 and no more than 20 total images, videos, or a mix of the two\"; it gives no per-item size beyond the image and video specs."
           ],
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "video",
@@ -755,7 +765,7 @@
           "qualifier": "upload 400 x 400 or larger square; displays as circle",
           "published": true,
           "source_url": "https://www.tiktok.com/support/faq_detail?id=7581821549855038008",
-          "verified": "2026-11-02",
+          "verified": "2026-12-08",
           "also": [
             {
               "label": "alternate",
@@ -770,8 +780,6 @@
           "label": "Video Feed",
           "render": "9:16 recommended, 540 x 960 min",
           "aspect": "9:16",
-          "width": 1080,
-          "height": 1920,
           "min": {
             "width": 540,
             "height": 960
@@ -782,7 +790,15 @@
           ],
           "published": true,
           "source_url": "https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads",
-          "verified": "2026-08-24"
+          "verified": "2026-12-08",
+          "also": [
+            {
+              "label": "alternate",
+              "width": 1080,
+              "height": 1920,
+              "description": "common upload size; TikTok states only the 9:16 ratio and the 540 x 960 minimum"
+            }
+          ]
         },
         {
           "id": "photo-mode",
@@ -813,10 +829,6 @@
       "name": "Bluesky",
       "note": "Bluesky publishes no size doc, so the dimensions above are unpublished and derived from the app. The file limits are first-party: the AT Protocol lexicon caps post images at 2,000,000 bytes and the link-card thumbnail at 1,000,000 bytes, and accepts any image type for both. Profile avatar and banner are capped at 1,000,000 bytes, PNG or JPEG only.",
       "sources": [
-        {
-          "title": "bsky.app",
-          "url": "https://bsky.app/"
-        },
         {
           "title": "AT Protocol lexicon - app.bsky.embed.external (link card)",
           "url": "https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/external.json"
@@ -995,7 +1007,7 @@
           "aspect": "1:1",
           "published": true,
           "source_url": "https://support.reddithelp.com/hc/en-us/articles/15484265952660-Community-icon",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "banner-desktop",
@@ -1007,7 +1019,7 @@
           },
           "published": true,
           "source_url": "https://support.reddithelp.com/hc/en-us/articles/15484339588884-Banner",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "banner-mobile",
@@ -1019,7 +1031,7 @@
           },
           "published": true,
           "source_url": "https://support.reddithelp.com/hc/en-us/articles/15484339588884-Banner",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         }
       ]
     },
@@ -1223,7 +1235,7 @@
           ],
           "published": true,
           "source_url": "https://help.medium.com/hc/en-us/articles/215679797-Using-images",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         }
       ]
     },
@@ -1346,7 +1358,7 @@
           "qualifier": "scales to browser width; images are scaled to 480 high, so keep the artwork weighted left",
           "published": true,
           "source_url": "https://help.twitch.tv/s/article/channel-page-setup",
-          "verified": "2026-11-02",
+          "verified": "2026-12-08",
           "notes": [
             "The 3MB cap previously recorded here is not stated in the article and was dropped 2026-08-03. The article gives the dimension only: \"The recommended size for a profile banner is 1200x480px.\""
           ]
@@ -1362,7 +1374,7 @@
           "qualifier": "under 2.9MB; larger images are resized to these maximums automatically",
           "published": true,
           "source_url": "https://help.twitch.tv/s/article/channel-page-setup",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "offline-banner",
@@ -1411,7 +1423,7 @@
           "qualifier": "PNG, under 100KB each in manual mode, or a single 112–4096 px square PNG under 1MB with auto-resize",
           "published": true,
           "source_url": "https://help.twitch.tv/s/article/subscriber-emote-guide",
-          "verified": "2026-11-02",
+          "verified": "2026-12-08",
           "detail": [
             "PNG format and the 112–4096 px auto-resize range come from the Emote Guidelines article; animated emotes are GIF, with a 512KB per-file cap in manual mode."
           ],
@@ -1444,7 +1456,7 @@
           "qualifier": "PNG, ≤25KB each",
           "published": true,
           "source_url": "https://help.twitch.tv/s/article/subscriber-badge-guide",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         }
       ]
     },
@@ -1479,7 +1491,7 @@
           "qualifier": "max 2MB, .jpg or .png",
           "published": true,
           "source_url": "https://help.soundcloud.com/hc/en-us/articles/115003450007-Update-Your-Profile-Image-and-Header",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "track-artwork",
@@ -1501,7 +1513,7 @@
           "notes": [
             "Was 1400 x 1400 (unpublished). SoundCloud now states: \"Upload a .jpg or .png (at least 800 x 800 pixels) under 2MB.\""
           ],
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "header",
@@ -1515,7 +1527,7 @@
           "qualifier": "max 2MB — below 1240 x 260 the zoom control is disabled",
           "published": true,
           "source_url": "https://help.soundcloud.com/hc/en-us/articles/115003450007-Update-Your-Profile-Image-and-Header",
-          "verified": "2026-11-02",
+          "verified": "2026-12-08",
           "also": [
             {
               "label": "minimum-for-feature",
@@ -1530,6 +1542,7 @@
     {
       "id": "nextdoor",
       "name": "Nextdoor",
+      "subtitle": "Public agency profile",
       "note": "Nextdoor's help article gives only the two values below. The larger figures widely circulated for Nextdoor (500 x 500 profile, 1156 x 650 banner) don't appear in any current first-party doc — use the published sizes.",
       "sources": [
         {
@@ -1546,7 +1559,7 @@
           "height": 180,
           "published": true,
           "source_url": "https://help.nextdoor.com/s/article/How-to-add-a-banner-or-logo?language=en_US",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         },
         {
           "id": "logo",
@@ -1557,7 +1570,7 @@
           "aspect": "1:1",
           "published": true,
           "source_url": "https://help.nextdoor.com/s/article/How-to-add-a-banner-or-logo?language=en_US",
-          "verified": "2026-11-02"
+          "verified": "2026-12-08"
         }
       ]
     },
